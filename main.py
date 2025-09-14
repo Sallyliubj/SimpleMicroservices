@@ -14,6 +14,8 @@ from typing import Optional
 from models.person import PersonCreate, PersonRead, PersonUpdate
 from models.address import AddressCreate, AddressRead, AddressUpdate
 from models.health import Health
+from models.dorm import DormCreate, DormRead, DormUpdate
+from models.course import CourseCreate, CourseRead, CourseUpdate
 
 port = int(os.environ.get("FASTAPIPORT", 8000))
 
@@ -22,9 +24,11 @@ port = int(os.environ.get("FASTAPIPORT", 8000))
 # -----------------------------------------------------------------------------
 persons: Dict[UUID, PersonRead] = {}
 addresses: Dict[UUID, AddressRead] = {}
+dorms: Dict[UUID, DormRead] = {}
+courses: Dict[UUID, CourseRead] = {}
 
 app = FastAPI(
-    title="Person/Address API",
+    title="Person/Address/Dorm/Course API",
     description="Demo FastAPI app using Pydantic v2 models for Person and Address",
     version="0.1.0",
 )
@@ -158,6 +162,107 @@ def update_person(person_id: UUID, update: PersonUpdate):
     stored.update(update.model_dump(exclude_unset=True))
     persons[person_id] = PersonRead(**stored)
     return persons[person_id]
+
+
+# -----------------------------------------------------------------------------
+# Dorm endpoints
+# -----------------------------------------------------------------------------
+@app.post("/dorms", response_model=DormRead, status_code=201)
+def create_dorm(dorm: DormCreate):
+    dorm_read = DormRead(**dorm.model_dump())
+    dorms[dorm_read.id] = dorm_read
+    return dorm_read
+
+@app.get("/dorms", response_model=List[DormRead])
+def list_dorms(
+    name: Optional[str] = Query(None, description="Filter by dorm name"),
+    address: Optional[str] = Query(None, description="Filter by address"),
+    phone: Optional[str] = Query(None, description="Filter by phone number"),
+):
+    results = list(dorms.values())
+
+    if name is not None:
+        results = [d for d in results if d.name == name]
+    if address is not None:
+        results = [d for d in results if d.address == address]
+    if phone is not None:
+        results = [d for d in results if d.phone == phone]
+
+    return results
+
+@app.get("/dorms/{dorm_id}", response_model=DormRead)
+def get_dorm(dorm_id: UUID):
+    if dorm_id not in dorms:
+        raise HTTPException(status_code=404, detail="Dorm not found")
+    return dorms[dorm_id]
+
+@app.put("/dorms/{dorm_id}", response_model=DormRead)
+def update_dorm(dorm_id: UUID, update: DormUpdate):
+    if dorm_id not in dorms:
+        raise HTTPException(status_code=404, detail="Dorm not found")
+    stored = dorms[dorm_id].model_dump()
+    stored.update(update.model_dump(exclude_unset=True))
+    dorms[dorm_id] = DormRead(**stored)
+    return dorms[dorm_id]
+
+@app.delete("/dorms/{dorm_id}", status_code=204)
+def delete_dorm(dorm_id: UUID):
+    if dorm_id not in dorms:
+        raise HTTPException(status_code=404, detail="Dorm not found")
+    del dorms[dorm_id]
+    return {"message": "Dorm deleted successfully"}
+
+
+# -----------------------------------------------------------------------------
+# Course endpoints
+# -----------------------------------------------------------------------------
+@app.post("/courses", response_model=CourseRead, status_code=201)
+def create_course(course: CourseCreate):
+    if course.id in courses:
+        raise HTTPException(status_code=400, detail="Course with this ID already exists")
+    courses[course.id] = CourseRead(**course.model_dump())
+    return courses[course.id]
+
+@app.get("/courses", response_model=List[CourseRead])
+def list_courses(
+    course_number: Optional[str] = Query(None, description="Filter by course number"),
+    name: Optional[str] = Query(None, description="Filter by course name"),
+    department: Optional[str] = Query(None, description="Filter by department"),
+):
+    results = list(courses.values())
+
+    if course_number is not None:
+        results = [c for c in results if c.course_number == course_number]
+    if name is not None:
+        results = [c for c in results if c.name == name]
+    if department is not None:
+        results = [c for c in results if c.department == department]
+
+    return results
+
+@app.get("/courses/{course_id}", response_model=CourseRead)
+def get_course(course_id: UUID):
+    if course_id not in courses:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return courses[course_id]
+
+
+@app.put("/courses/{course_id}", response_model=CourseRead)
+def update_course(course_id: UUID, update: CourseUpdate):
+    if course_id not in courses:
+        raise HTTPException(status_code=404, detail="Course not found")
+    stored = courses[course_id].model_dump()
+    stored.update(update.model_dump(exclude_unset=True))
+    courses[course_id] = CourseRead(**stored)
+    return courses[course_id]
+
+@app.delete("/courses/{course_id}", status_code=204)
+def delete_course(course_id: UUID):
+    if course_id not in courses:
+        raise HTTPException(status_code=404, detail="Course not found")
+    del courses[course_id]
+    return {"message": "Course deleted successfully"}
+
 
 # -----------------------------------------------------------------------------
 # Root
